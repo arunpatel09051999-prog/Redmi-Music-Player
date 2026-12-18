@@ -25,14 +25,116 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
-      - name: Extract project
-        run: |
-          unzip Redmi-Music-Player.zip -d project
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Copy music player
+      - name: Extract ZIP
+        run: |
+          unzip Redmi-Music-Player.zip -d source
+
+      - name: Create Android project
         run: |
           mkdir -p project/RedmiMusic/app/src/main/assets
-          cp project/Redmi-Music-Player/index.html project/RedmiMusic/app/src/main/assets/
+          mkdir -p project/RedmiMusic/app/src/main/java/com/redmi/music
+
+          cp source/Redmi-Music-Player/index.html project/RedmiMusic/app/src/main/assets/
+
+          cd project/RedmiMusic
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = 'RedmiMusic'
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.redmi.music'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.redmi.music'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:label="Redmi Music"
+                  android:allowBackup="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/redmi/music/MainActivity.kt <<'EOF'
+          package com.redmi.music
+
+          import android.app.Activity
+          import android.os.Bundle
+          import android.webkit.WebView
+          import android.webkit.WebChromeClient
+          import android.webkit.WebViewClient
+
+          class MainActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  val webView = WebView(this)
+                  webView.settings.javaScriptEnabled = true
+                  webView.settings.domStorageEnabled = true
+                  webView.settings.allowFileAccess = true
+                  webView.webViewClient = WebViewClient()
+                  webView.webChromeClient = WebChromeClient()
+
+                  setContentView(webView)
+                  webView.loadUrl("file:///android_asset/index.html")
+              }
+          }
+          EOF
 
       - name: Build APK
         working-directory: project/RedmiMusic
@@ -42,4 +144,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Redmi-Music-APK
-          path: project/RedmiMusic/app/build/outputs/apk/debug/*.apk
+          path: project/RedmiMusic/app/build/outputs/apk/debug/app-debug.apk
