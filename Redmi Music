@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redmi Music</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101018;color:white;font-family:Arial,sans-serif;padding:24px}
+h1{font-size:27px}
+.sub{color:#999}
+button{border:0;color:white;background:#29293b;padding:13px;border-radius:14px;font-size:16px}
+button:active{transform:scale(.95)}
+.upload{width:100%;background:#7655ed;margin:20px 0}
+.cover{width:260px;height:260px;max-width:100%;margin:20px auto;border-radius:25px;background:linear-gradient(135deg,#422a80,#e05b9b);display:flex;align-items:center;justify-content:center;font-size:90px;box-shadow:0 15px 50px #0008}
+.center{text-align:center}
+#title{font-size:22px;font-weight:bold;margin-top:15px}
+#artist{color:#999;margin-top:7px}
+.controls{display:flex;justify-content:center;align-items:center;gap:22px;margin:22px 0}
+.play{background:#7655ed;border-radius:50%;width:65px;height:65px;font-size:24px}
+input[type=range]{width:100%;accent-color:#9275ff}
+.time{display:flex;justify-content:space-between;color:#999;font-size:12px}
+h3{margin-top:35px}
+.song{padding:13px;background:#20202c;border-radius:12px;margin:8px 0;display:flex;justify-content:space-between;align-items:center}
+.song small{color:#999}
+.song button{background:#39394c}
+</style>
+</head>
+<body>
+
+<h1>♫ Redmi Music</h1>
+<div class="sub">Your music, your world.</div>
+
+<input type="file" id="files" accept="audio/*" multiple hidden>
+<button class="upload" onclick="document.getElementById('files').click()">＋ Add Music</button>
+
+<div class="center">
+<div class="cover">♫</div>
+<div id="title">No song selected</div>
+<div id="artist">Choose your music</div>
+</div>
+
+<audio id="audio"></audio>
+
+<div style="margin-top:30px">
+<input type="range" id="progress" value="0" min="0" max="100">
+<div class="time"><span id="current">0:00</span><span id="duration">0:00</span></div>
+</div>
+
+<div class="controls">
+<button onclick="previous()">⏮</button>
+<button class="play" id="play" onclick="toggle()">▶</button>
+<button onclick="next()">⏭</button>
+</div>
+
+<div class="center">
+<button onclick="shuffle()">🔀 Shuffle</button>
+<button onclick="repeat()">🔁 Repeat</button>
+</div>
+
+<h3>Your Playlist</h3>
+<div id="playlist"><p class="sub">Your songs will appear here.</p></div>
+
+<script>
+const audio=document.getElementById('audio');
+const files=document.getElementById('files');
+const playlist=document.getElementById('playlist');
+const progress=document.getElementById('progress');
+let songs=[],index=0,shuffled=false,repeating=false;
+
+function format(t){
+if(!isFinite(t))return '0:00';
+return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+}
+
+files.onchange=()=>{
+for(const file of files.files){
+songs.push({name:file.name,url:URL.createObjectURL(file)});
+}
+render();
+if(songs.length===files.files.length)load(0);
+};
+
+function render(){
+playlist.innerHTML='';
+songs.forEach((song,i)=>{
+const div=document.createElement('div');
+div.className='song';
+const name=document.createElement('span');
+name.textContent='♫ '+song.name;
+const btn=document.createElement('button');
+btn.textContent='▶';
+btn.onclick=()=>load(i);
+div.append(name,btn);
+playlist.append(div);
+});
+}
+
+function load(i){
+if(!songs.length)return;
+index=(i+songs.length)%songs.length;
+audio.src=songs[index].url;
+document.getElementById('title').textContent=songs[index].name;
+document.getElementById('artist').textContent='Local music';
+audio.play().catch(()=>{});
+document.getElementById('play').textContent='Ⅱ';
+}
+
+function toggle(){
+if(!audio.src){if(songs.length)load(0);return;}
+if(audio.paused){audio.play();document.getElementById('play').textContent='Ⅱ';}
+else{audio.pause();document.getElementById('play').textContent='▶';}
+}
+
+function next(){
+if(!songs.length)return;
+load(shuffled?Math.floor(Math.random()*songs.length):index+1);
+}
+
+function previous(){
+if(!songs.length)return;
+load(index-1);
+}
+
+function shuffle(){shuffled=!shuffled;alert('Shuffle '+(shuffled?'ON':'OFF'));}
+function repeat(){repeating=!repeating;audio.loop=repeating;alert('Repeat '+(repeating?'ON':'OFF'));}
+
+audio.ontimeupdate=()=>{
+progress.value=audio.duration?audio.currentTime/audio.duration*100:0;
+document.getElementById('current').textContent=format(audio.currentTime);
+document.getElementById('duration').textContent=format(audio.duration);
+};
+
+progress.oninput=()=>{
+if(audio.duration)audio.currentTime=progress.value/100*audio.duration;
+};
+
+audio.onended=()=>{if(!repeating)next();};
+</script>
+</body>
+</html>
