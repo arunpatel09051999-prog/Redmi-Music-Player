@@ -1,0 +1,345 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101010">
+<title>Redmi Music</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101010;color:white;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:25px 20px 15px;
+ display:flex;justify-content:space-between;
+ align-items:center;
+}
+.logo{font-size:25px;font-weight:bold}
+.logo span{color:#ff3b45}
+.subtitle{color:#999;font-size:12px;margin-top:5px}
+button{cursor:pointer;border:0;color:white}
+.upload{
+ background:#ff3545;padding:12px 18px;
+ border-radius:25px;font-weight:bold;
+}
+.tabs{display:flex;gap:25px;padding:15px 20px;color:#888}
+.tabs .active{color:#ff3b45;border-bottom:2px solid #ff3b45;padding-bottom:8px}
+.section{padding:10px 20px}
+h3{font-size:17px}
+.cover{
+ width:230px;height:230px;margin:20px auto;
+ border-radius:24px;
+ background:linear-gradient(135deg,#ff2638,#710d25,#160b19);
+ display:flex;align-items:center;justify-content:center;
+ font-size:85px;box-shadow:0 10px 35px #000;
+}
+.now{text-align:center}
+.now h2{font-size:22px;margin-bottom:7px}
+.now p{color:#999;margin-top:0}
+.progress{width:100%;accent-color:#ff3545}
+.times{display:flex;justify-content:space-between;color:#999;font-size:12px}
+.controls{
+ display:flex;align-items:center;justify-content:center;
+ gap:25px;margin:25px 0;
+}
+.controls button{background:none;font-size:25px}
+.controls .play{
+ background:#ff3545;width:65px;height:65px;
+ border-radius:50%;font-size:27px;
+}
+.options{display:flex;justify-content:center;gap:35px;color:#999}
+.options button{background:none;color:inherit}
+.options .selected{color:#ff3545}
+.library{padding:20px}
+.library-header{display:flex;justify-content:space-between;align-items:center}
+#search{
+ background:#222;border:0;border-radius:20px;
+ padding:12px;color:white;width:100%;margin:10px 0;
+}
+.song{
+ display:flex;align-items:center;padding:12px 5px;
+ border-bottom:1px solid #292929;gap:13px;
+}
+.song-art{
+ width:45px;height:45px;border-radius:9px;
+ background:linear-gradient(135deg,#ff3545,#401020);
+ display:grid;place-items:center;font-size:20px;
+ flex-shrink:0;
+}
+.song-info{flex:1;min-width:0}
+.song-info strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-info small{color:#999}
+.song button{background:none;color:#ff3545;font-size:19px}
+.song.playing strong{color:#ff4654}
+.empty{text-align:center;color:#888;padding:30px 10px}
+footer{
+ position:fixed;bottom:0;background:#191919;
+ width:100%;padding:12px 20px;
+ text-align:center;color:#777;font-size:11px;
+}
+main{padding-bottom:55px}
+input[type=file]{display:none}
+</style>
+</head>
+
+<body>
+<header>
+ <div>
+  <div class="logo">REDMI <span>MUSIC</span></div>
+  <div class="subtitle">Your music. Your world.</div>
+ </div>
+ <label class="upload" for="files">+ Add Music</label>
+ <input type="file" id="files" accept="audio/*" multiple>
+</header>
+
+<div class="tabs">
+ <span class="active">Music</span>
+ <span>Library</span>
+</div>
+
+<main>
+<section class="section">
+ <h3>Now Playing</h3>
+ <div class="cover" id="cover">♫</div>
+ <div class="now">
+  <h2 id="title">No song selected</h2>
+  <p id="artist">Choose music from your phone</p>
+ </div>
+
+ <audio id="audio" preload="metadata"></audio>
+
+ <input class="progress" type="range" id="seek"
+ min="0" max="100" value="0">
+
+ <div class="times">
+  <span id="current">0:00</span>
+  <span id="duration">0:00</span>
+ </div>
+
+ <div class="controls">
+  <button id="prev">⏮</button>
+  <button class="play" id="play">▶</button>
+  <button id="next">⏭</button>
+ </div>
+
+ <div class="options">
+  <button id="shuffle">🔀 Shuffle</button>
+  <button id="repeat">🔁 Repeat</button>
+ </div>
+</section>
+
+<section class="library">
+ <div class="library-header">
+  <h3>My Library</h3>
+  <span id="count" style="color:#999">0 songs</span>
+ </div>
+ <input id="search" placeholder="Search your music...">
+ <div id="playlist">
+  <div class="empty">Your music library is empty.<br>Tap Add Music to begin.</div>
+ </div>
+</section>
+</main>
+
+<footer>REDMI MUSIC PLAYER</footer>
+
+<script>
+const audio=document.getElementById("audio");
+const files=document.getElementById("files");
+const playlist=document.getElementById("playlist");
+const playBtn=document.getElementById("play");
+const title=document.getElementById("title");
+const artist=document.getElementById("artist");
+const seek=document.getElementById("seek");
+
+let songs=[];
+let currentIndex=-1;
+let shuffle=false;
+let repeat=false;
+
+function time(seconds){
+ if(!Number.isFinite(seconds))return "0:00";
+ let m=Math.floor(seconds/60);
+ let s=Math.floor(seconds%60);
+ return m+":"+String(s).padStart(2,"0");
+}
+
+files.addEventListener("change",()=>{
+ const selected=Array.from(files.files);
+ selected.forEach(file=>{
+  songs.push({
+   name:file.name.replace(/\.[^/.]+$/,""),
+   file:file,
+   url:URL.createObjectURL(file)
+  });
+ });
+ files.value="";
+ render();
+ if(currentIndex===-1 && songs.length>0)loadSong(0);
+});
+
+function render(){
+ const query=document.getElementById("search").value.toLowerCase();
+ const filtered=songs.map((song,index)=>({song,index}))
+ .filter(item=>item.song.name.toLowerCase().includes(query));
+
+ document.getElementById("count").textContent=songs.length+" songs";
+
+ if(filtered.length===0){
+  playlist.innerHTML='<div class="empty">No songs found.</div>';
+  return;
+ }
+
+ playlist.innerHTML="";
+ filtered.forEach(({song,index})=>{
+  const item=document.createElement("div");
+  item.className="song"+(index===currentIndex?" playing":"");
+
+  const art=document.createElement("div");
+  art.className="song-art";
+  art.textContent="♫";
+
+  const info=document.createElement("div");
+  info.className="song-info";
+
+  const name=document.createElement("strong");
+  name.textContent=song.name;
+
+  const sub=document.createElement("small");
+  sub.textContent="Local music";
+
+  info.append(name,sub);
+
+  const button=document.createElement("button");
+  button.textContent="▶";
+  button.onclick=()=>loadSong(index);
+
+  item.append(art,info,button);
+  item.onclick=(e)=>{
+   if(e.target!==button)loadSong(index);
+  };
+
+  playlist.appendChild(item);
+ });
+}
+
+function loadSong(index){
+ if(index<0 || index>=songs.length)return;
+
+ currentIndex=index;
+ audio.src=songs[index].url;
+ title.textContent=songs[index].name;
+ artist.textContent="Local music";
+ document.getElementById("cover").textContent="♫";
+
+ render();
+
+ audio.play().then(()=>{
+  playBtn.textContent="Ⅱ";
+ }).catch(()=>{
+  playBtn.textContent="▶";
+ });
+}
+
+playBtn.addEventListener("click",()=>{
+ if(currentIndex===-1){
+  if(songs.length>0)loadSong(0);
+  return;
+ }
+ if(audio.paused){
+  audio.play();
+  playBtn.textContent="Ⅱ";
+ }else{
+  audio.pause();
+  playBtn.textContent="▶";
+ }
+});
+
+document.getElementById("next").onclick=nextSong;
+
+document.getElementById("prev").onclick=()=>{
+ if(audio.currentTime>3){
+  audio.currentTime=0;
+ }else{
+  loadSong((currentIndex-1+songs.length)%songs.length);
+ }
+};
+
+function nextSong(){
+ if(songs.length===0)return;
+ let next;
+ if(shuffle && songs.length>1){
+  do{
+   next=Math.floor(Math.random()*songs.length);
+  }while(next===currentIndex);
+ }else{
+  next=(currentIndex+1)%songs.length;
+ }
+ loadSong(next);
+}
+
+audio.addEventListener("ended",()=>{
+ if(repeat){
+  audio.currentTime=0;
+  audio.play();
+ }else if(currentIndex<songs.length-1 || shuffle){
+  nextSong();
+ }else{
+  playBtn.textContent="▶";
+ }
+});
+
+audio.addEventListener("timeupdate",()=>{
+ if(audio.duration){
+  seek.value=(audio.currentTime/audio.duration)*100;
+  document.getElementById("current").textContent=time(audio.currentTime);
+ }
+});
+
+audio.addEventListener("loadedmetadata",()=>{
+ document.getElementById("duration").textContent=time(audio.duration);
+});
+
+audio.addEventListener("play",()=>playBtn.textContent="Ⅱ");
+audio.addEventListener("pause",()=>playBtn.textContent="▶");
+
+seek.addEventListener("input",()=>{
+ if(audio.duration){
+  audio.currentTime=(seek.value/100)*audio.duration;
+ }
+});
+
+document.getElementById("shuffle").onclick=function(){
+ shuffle=!shuffle;
+ this.classList.toggle("selected",shuffle);
+};
+
+document.getElementById("repeat").onclick=function(){
+ repeat=!repeat;
+ this.classList.toggle("selected",repeat);
+};
+
+document.getElementById("search").addEventListener("input",render);
+
+if("mediaSession" in navigator){
+ audio.addEventListener("play",()=>{
+  try{
+   navigator.mediaSession.metadata=new MediaMetadata({
+    title:title.textContent,
+    artist:"Redmi Music"
+   });
+   navigator.mediaSession.setActionHandler("play",()=>audio.play());
+   navigator.mediaSession.setActionHandler("pause",()=>audio.pause());
+   navigator.mediaSession.setActionHandler("nexttrack",nextSong);
+   navigator.mediaSession.setActionHandler("previoustrack",()=>{
+    loadSong((currentIndex-1+songs.length)%songs.length);
+   });
+  }catch(e){}
+ });
+}
+</script>
+</body>
+</html>
