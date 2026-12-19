@@ -23,12 +23,16 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Create Android Project
         run: |
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/java/com/redmi/music
-          mkdir -p app/src/main/res/values
 
           cp index.html app/src/main/assets/index.html
 
@@ -51,9 +55,15 @@ jobs:
           include ':app'
           EOF
 
-          echo "plugins {
+          cat > build.gradle <<'EOF'
+          plugins {
               id 'com.android.application' version '8.7.3' apply false
-          }" > build.gradle
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
 
           cat > app/build.gradle <<'EOF'
           plugins {
@@ -67,7 +77,7 @@ jobs:
               defaultConfig {
                   applicationId 'com.redmi.music'
                   minSdk 23
-                  targetSdk 35
+                  targetSdk 32
                   versionCode 1
                   versionName '1.0'
               }
@@ -76,11 +86,9 @@ jobs:
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET"/>
               <application
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  android:label="Redmi Music"
-                  android:usesCleartextTraffic="true">
+                  android:label="Redmi Music">
                   <activity
                       android:name=".MainActivity"
                       android:exported="true">
@@ -98,22 +106,18 @@ jobs:
 
           import android.app.Activity;
           import android.os.Bundle;
-          import android.webkit.WebView;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebViewClient;
-          import android.webkit.WebSettings;
-          import android.webkit.ValueCallback;
+          import android.webkit.*;
           import android.content.Intent;
           import android.net.Uri;
 
           public class MainActivity extends Activity {
               WebView webView;
               ValueCallback<Uri[]> fileCallback;
-              static final int FILE_REQUEST = 100;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+
                   webView = new WebView(this);
                   setContentView(webView);
 
@@ -122,6 +126,7 @@ jobs:
                   settings.setDomStorageEnabled(true);
 
                   webView.setWebViewClient(new WebViewClient());
+
                   webView.setWebChromeClient(new WebChromeClient() {
                       @Override
                       public boolean onShowFileChooser(
@@ -129,8 +134,7 @@ jobs:
                           ValueCallback<Uri[]> callback,
                           FileChooserParams params) {
                           fileCallback = callback;
-                          Intent intent = params.createIntent();
-                          startActivityForResult(intent, FILE_REQUEST);
+                          startActivityForResult(params.createIntent(), 100);
                           return true;
                       }
                   });
@@ -139,30 +143,23 @@ jobs:
               }
 
               @Override
-              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+              protected void onActivityResult(
+                  int requestCode, int resultCode, Intent data) {
                   super.onActivityResult(requestCode, resultCode, data);
-                  if (requestCode == FILE_REQUEST && fileCallback != null) {
-                      Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+
+                  if (requestCode == 100 && fileCallback != null) {
+                      Uri[] result =
+                          WebChromeClient.FileChooserParams.parseResult(
+                              resultCode, data);
                       fileCallback.onReceiveValue(result);
                       fileCallback = null;
                   }
               }
-
-              @Override
-              public void onBackPressed() {
-                  if (webView.canGoBack()) webView.goBack();
-                  else super.onBackPressed();
-              }
           }
           EOF
 
-          echo "org.gradle.jvmargs=-Xmx2048m" > gradle.properties
-
       - name: Build APK
-        run: |
-          gradle wrapper --gradle-version 8.9
-          chmod +x gradlew
-          ./gradlew assembleDebug
+        run: gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
